@@ -104,6 +104,16 @@ test("pagination traverses every page and rejects malformed or looping responses
   }
 });
 
+test("collector skips players with unrecognized positions and records a warning", async () => {
+  const snapshot = await collectBallDontLieSnapshot("2025-26", async (endpoint, params) => {
+    if (endpoint === "teams") return { data: [home, away] };
+    if (params.has("player_ids[]")) return response([]);
+    return response([line(), { ...line(), player: { ...player, id: 555, position: "" } }]);
+  });
+  assert.deepEqual(snapshot.rookies.map((rookie) => rookie.id), ["123"]);
+  assert.ok(snapshot.sourceMetadata?.warnings.some((warning) => warning.includes("555")));
+});
+
 test("collector discovers delayed/undrafted first-season players, excludes veterans, DNPs and live games", async () => {
   const calls: URLSearchParams[] = [];
   const snapshot = await collectBallDontLieSnapshot("2025-26", async (endpoint, params) => {
