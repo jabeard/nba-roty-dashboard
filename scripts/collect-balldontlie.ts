@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import {
-  apiDate, apiId, apiObject, hasAppearance, normalizeBallDontLieRookie, regularSeasonGame,
+  apiDate, apiId, apiObject, hasAppearance, hasKnownPosition, normalizeBallDontLieRookie, regularSeasonGame,
 } from "../src/lib/balldontlie.ts";
 import type { ApiRow } from "../src/lib/balldontlie.ts";
 import type { RookieSnapshot } from "../src/lib/models.ts";
@@ -237,6 +237,7 @@ async function collect(
     metrics.requests[endpoint === "teams" ? "teams" : params.has("player_ids[]") ? "history" : "season"]++;
     return request(endpoint, params);
   } : request;
+  const skippedPositions = new Set<number>();
   let phase = now();
   let teamPayload: ApiRow;
   try {
@@ -281,6 +282,10 @@ async function collect(
           throw new Error("stats: response outside requested refresh window.");
         }
         if (game.status !== "Final" || !hasAppearance(row)) continue;
+        if (!hasKnownPosition(row)) {
+          skippedPositions.add(apiId(apiObject(row.player).id));
+          continue;
+        }
         // Validate veterans too: incomplete rows must never poison a persistent cache.
         normalizeBallDontLieRookie([row], teams);
         merged.set(key, row);
@@ -355,6 +360,7 @@ async function collect(
         "Rookies are players with no prior regular-season appearances in BALLDONTLIE history, not an official NBA eligibility list. Historical gaps can misclassify players.",
         "Only completed regular-season games are included. Team is the latest appearance; age is unavailable.",
         "Availability uses the full 82-game season, not team games played to date.",
+        ...(skippedPositions.size ? [`Skipped ${skippedPositions.size} player(s) with a missing or unrecognized provider position (IDs: ${[...skippedPositions].sort((a, b) => a - b).join(", ")}).`] : []),
       ],
     },
   });

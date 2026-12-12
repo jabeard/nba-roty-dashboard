@@ -57,6 +57,13 @@ export function regularSeasonGame(row: ApiRow, year: number): ApiRow {
   return game;
 }
 
+const POSITIONS: Record<string, string> = { G: "Guard", F: "Forward", C: "Center" };
+
+export function hasKnownPosition(row: ApiRow): boolean {
+  const { position } = apiObject(row.player);
+  return typeof position === "string" && position.split("-")[0].trim() in POSITIONS;
+}
+
 export function normalizeBallDontLieRookie(rows: ApiRow[], teams: Map<number, ApiRow>): Rookie {
   const sorted = [...rows].sort((a, b) => apiDate(apiObject(a.game).date)
     .localeCompare(apiDate(apiObject(b.game).date)));
@@ -66,7 +73,7 @@ export function normalizeBallDontLieRookie(rows: ApiRow[], teams: Map<number, Ap
   const id = apiId(player.id);
   const team = apiObject(latest.team);
   const positionCode = text(player.position).split("-")[0];
-  const position = { G: "Guard", F: "Forward", C: "Center" }[positionCode];
+  const position = POSITIONS[positionCode];
   if (!position) throw new Error(`BALLDONTLIE: unknown position for player ${id}.`);
   const seen = new Set<number>();
   const totals: Record<string, number> = {};
