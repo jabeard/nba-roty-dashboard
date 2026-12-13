@@ -78,7 +78,7 @@ export function Dashboard({ snapshot }: { snapshot: RookieSnapshot }) {
             </div>
           </section>
 
-          <FairValueTable rookies={ranked} onSelect={selectPlayer} />
+          <FairValueTable rookies={ranked} context={snapshot.context} scheduledGames={snapshot.scheduledGames} onSelect={selectPlayer} />
           <section id="methodology" className="panel methodology" aria-labelledby="methodology-heading">
             <div className="methodology-intro"><p className="eyebrow">NO BLACK BOX</p><h2 id="methodology-heading">A score you can see through.</h2><p>ROTY Score is a 0–100 index built from five dimensions and one weighted score. Win chances below are derived from it.</p><span className="formula-chip">Σ (normalized dimension × weight)</span></div>
             <div className="weights">{(Object.keys(SCORE_WEIGHTS) as (keyof typeof SCORE_WEIGHTS)[]).map((key) => <div className="weight-row" key={key}><div><span>{SCORE_DIMENSIONS[key].label}</span><strong>{Number(weights[key].toFixed(1))}%</strong></div><div className="weight-track"><span style={{ width: `${weights[key]}%` }} /></div><p>{SCORE_DIMENSIONS[key].description}</p></div>)}</div>

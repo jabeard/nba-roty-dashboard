@@ -34,6 +34,22 @@ export function validateSnapshot(value: unknown): RookieSnapshot {
   requireValue(Array.isArray(metadata.endpoints) && metadata.endpoints.length > 0 &&
     metadata.endpoints.every(nonempty), "sourceMetadata.endpoints");
   requireValue(Array.isArray(metadata.warnings) && metadata.warnings.every(nonempty), "sourceMetadata.warnings");
+  if (snapshot.context !== undefined) {
+    const context = record(snapshot.context);
+    requireValue(number(context.leaguePointsAgainst) && Number(context.leaguePointsAgainst) > 0, "context.leaguePointsAgainst");
+    const teams = record(context.teams);
+    requireValue(Object.keys(teams).length >= 2, "context.teams");
+    for (const [code, value] of Object.entries(teams)) {
+      const team = record(value);
+      requireValue(nonempty(code) && integer(team.gamesPlayed) && Number(team.gamesPlayed) > 0 &&
+        Number(team.gamesPlayed) <= 82, `context.teams.${code}.gamesPlayed`);
+      requireValue(number(team.pointsFor) && number(team.pointsAgainst), `context.teams.${code}.points`);
+      requireValue(team.defense === "tough" || team.defense === "soft", `context.teams.${code}.defense`);
+      requireValue(Array.isArray(team.remaining) && team.remaining.length <= 82 &&
+        team.remaining.every((opponent) => typeof opponent === "string" && opponent in teams),
+      `context.teams.${code}.remaining`);
+    }
+  }
   const ids = new Set<string>();
   for (const item of snapshot.rookies) {
     const rookie = record(item);
@@ -50,6 +66,13 @@ export function validateSnapshot(value: unknown): RookieSnapshot {
       (number(rookie.age) && rookie.age > 0), "rookie.age");
     for (const field of ["number", "draftPick"]) {
       requireValue(rookie[field] === null || integer(rookie[field]), `rookie.${field}`);
+    }
+    if (rookie.splits !== undefined) {
+      const splits = record(rookie.splits);
+      for (const tier of ["tough", "soft"]) {
+        const split = record(splits[tier]);
+        requireValue(integer(split.games) && number(split.points), `rookie.splits.${tier}`);
+      }
     }
     const stats = record(rookie.stats);
     requireValue(integer(stats.gamesPlayed) && Number(stats.gamesPlayed) > 0 &&

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { ScheduleContext } from "./models.ts";
 import { fairValueRace, formatAmerican } from "./fair-value.ts";
 
 const player = (id: string, score: number, gamesPlayed: number) =>
-  ({ id, score, stats: { gamesPlayed } as never });
+  ({ id, score, teamCode: "NONE", stats: { gamesPlayed } as never });
 
 test("fair value probabilities cover the whole field and rank by adjusted score", () => {
   const race = fairValueRace([player("a", 70, 30), player("b", 60, 30), player("c", 40, 30), player("d", 20, 30)]);
@@ -27,4 +28,21 @@ test("empty fields and price formatting", () => {
   assert.equal(formatAmerican(250), "+250");
   assert.equal(formatAmerican(-150), "-150");
   assert.equal(formatAmerican(null), "—");
+});
+
+test("projection credits remaining games and opponent strength", () => {
+  const team = (defense: "tough" | "soft", remaining: string[], pointsAgainst: number) =>
+    ({ gamesPlayed: 40, pointsFor: 110, pointsAgainst, defense, remaining });
+  const context: ScheduleContext = {
+    leaguePointsAgainst: 110,
+    teams: {
+      AAA: team("soft", ["TOU", "TOU"], 114), BBB: team("soft", ["SOF", "SOF", "SOF", "SOF"], 114),
+      TOU: team("tough", [], 106), SOF: team("soft", [], 114),
+    },
+  };
+  const stats = { gamesPlayed: 40, points: 20, minutes: 30 } as never;
+  const mk = (id: string, teamCode: string) => ({ id, teamCode, score: 50, stats });
+  const race = fairValueRace([mk("few", "AAA"), mk("many", "BBB")] as never, context, 82);
+  assert.ok(race.get("many")!.projectedGames! > race.get("few")!.projectedGames!);
+  assert.ok(race.get("many")!.probability > race.get("few")!.probability);
 });

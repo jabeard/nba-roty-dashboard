@@ -18,6 +18,23 @@ export interface GameLog {
   assists: number;
 }
 
+export type DefenseTier = "tough" | "soft";
+
+export interface TierSplit { games: number; points: number }
+
+export interface TeamContext {
+  gamesPlayed: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  defense: DefenseTier;
+  remaining: string[];
+}
+
+export interface ScheduleContext {
+  leaguePointsAgainst: number;
+  teams: Record<string, TeamContext>;
+}
+
 export interface Rookie {
   id: string;
   name: string;
@@ -29,6 +46,7 @@ export interface Rookie {
   draftPick: number | null;
   color: string;
   photoUrl?: string;
+  splits?: Record<DefenseTier, TierSplit>;
   stats: SeasonStats;
   games: GameLog[];
 }
@@ -39,6 +57,7 @@ export interface RookieSnapshot {
   source: "demo" | "live" | "snapshot";
   scheduledGames: number;
   rookies: Rookie[];
+  context?: ScheduleContext;
   notice?: string;
   sourceMetadata?: {
     provider: "NBA Stats" | "BALLDONTLIE";
