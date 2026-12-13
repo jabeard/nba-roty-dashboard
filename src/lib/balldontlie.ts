@@ -39,10 +39,8 @@ export function apiDate(value: unknown): string {
 export function hasAppearance(row: ApiRow): boolean {
   const production = ["pts", "reb", "ast", "stl", "blk", "fga", "fta", "turnover", "pf"]
     .some((field) => typeof row[field] === "number" && Number(row[field]) > 0);
-  if (row.min === null || row.min === "") return production;
-  if (typeof row.min !== "string" || !/^\d+(?::[0-5]\d)?$/.test(row.min)) {
-    throw new Error("BALLDONTLIE: invalid minutes; cannot determine appearance.");
-  }
+  // Missing or malformed minutes fall back to recorded production rather than aborting collection.
+  if (typeof row.min !== "string" || !/^\d+(?::[0-5]\d)?$/.test(row.min)) return production;
   // A sub-minute appearance may be rounded to zero; recorded production still counts.
   return row.min.split(":").some((part) => Number(part) > 0) || production;
 }
