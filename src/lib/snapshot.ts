@@ -1,4 +1,5 @@
 import type { RookieSnapshot } from "./models.ts";
+import { isHeadshotUrl } from "./headshots.ts";
 import { validateSeason } from "./nba-stats.ts";
 
 function record(value: unknown): Record<string, unknown> {
@@ -44,6 +45,7 @@ export function validateSnapshot(value: unknown): RookieSnapshot {
     ids.add(rookie.id);
     requireValue(["Guard", "Forward", "Center"].includes(String(rookie.position)), "rookie.position");
     requireValue(typeof rookie.color === "string" && /^#[0-9a-f]{6}$/i.test(rookie.color), "rookie.color");
+    requireValue(rookie.photoUrl === undefined || isHeadshotUrl(rookie.photoUrl), "rookie.photoUrl");
     requireValue((metadata.provider === "BALLDONTLIE" && rookie.age === null) ||
       (number(rookie.age) && rookie.age > 0), "rookie.age");
     for (const field of ["number", "draftPick"]) {

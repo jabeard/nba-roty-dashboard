@@ -58,7 +58,7 @@ export function Leaderboard({
           <tbody>{filtered.map((rookie) => (
             <tr key={rookie.id} className={selectedId === rookie.id ? "selected-row" : ""}>
               <td className="rank-cell"><span className={rookie.rank <= 3 ? `rank-medal rank-${rookie.rank}` : "rank-number"}>{String(rookie.rank).padStart(2, "0")}</span></td>
-              <th scope="row"><button className="player-button" onClick={() => onSelect(rookie.id)} aria-controls="player-detail" aria-pressed={selectedId === rookie.id}><PlayerAvatar name={rookie.name} color={rookie.color} /><span>{rookie.name}<small>{rookie.position}</small></span></button></th>
+              <th scope="row"><button className="player-button" onClick={() => onSelect(rookie.id)} aria-controls="player-detail" aria-pressed={selectedId === rookie.id}><PlayerAvatar name={rookie.name} color={rookie.color} photoUrl={rookie.photoUrl} /><span>{rookie.name}<small>{rookie.position}</small></span></button></th>
               <td className="team-cell">{rookie.teamCode}</td>
               <td>{rookie.stats.gamesPlayed}</td>
               <td className="points-cell">{formatStat(rookie.stats.points)}</td>

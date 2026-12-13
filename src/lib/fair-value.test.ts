@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fairValueRace, formatAmerican } from "./fair-value.ts";
+
+const player = (id: string, score: number, gamesPlayed: number) =>
+  ({ id, score, stats: { gamesPlayed } as never });
+
+test("fair value probabilities cover the whole field and rank by adjusted score", () => {
+  const race = fairValueRace([player("a", 70, 30), player("b", 60, 30), player("c", 40, 30), player("d", 20, 30)]);
+  const total = [...race.values()].reduce((sum, value) => sum + value.probability, 0);
+  assert.ok(Math.abs(total - 1) < 1e-12);
+  assert.ok(race.get("a")!.probability > race.get("b")!.probability);
+  assert.ok(race.get("b")!.probability > race.get("c")!.probability);
+  const leader = race.get("a")!;
+  assert.ok(Math.abs(leader.decimal! - 1 / leader.probability) < 1e-9);
+  assert.ok(leader.american! < 0);
+  assert.ok(race.get("d")!.american! > 0);
+});
+
+test("small samples are shrunk toward the class average", () => {
+  const veteranLike = fairValueRace([player("full", 60, 40), player("hot", 60, 3), player("x", 30, 40), player("y", 30, 40)]);
+  assert.ok(veteranLike.get("full")!.probability > veteranLike.get("hot")!.probability);
+});
+
+test("empty fields and price formatting", () => {
+  assert.equal(fairValueRace([]).size, 0);
+  assert.equal(formatAmerican(250), "+250");
+  assert.equal(formatAmerican(-150), "-150");
+  assert.equal(formatAmerican(null), "—");
+});

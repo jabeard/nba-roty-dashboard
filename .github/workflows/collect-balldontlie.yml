@@ -78,6 +78,9 @@ jobs:
           if [ "$FULL_REFRESH" = "true" ]; then args+=(--full-refresh); fi
           npm run collect:balldontlie -- "${args[@]}" | tee .cache/balldontlie/collection.log
 
+      - name: Add player headshots
+        run: npm run collect:headshots
+
       - name: Validate snapshot
         run: npm run validate:snapshot
 
@@ -193,7 +196,6 @@ jobs:
               console.log(process.env.DEPLOY_OUTCOME === "success"
                 ? "The new snapshot was built and deployed to Vercel production."
                 : "Production deployment did not complete successfully. Check the configuration, build, and deployment step logs.");
-              console.log("Eligibility is inferred from provider history, not an official NBA rookie list.");
             ' >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## BALLDONTLIE collection failed" >> "$GITHUB_STEP_SUMMARY"
