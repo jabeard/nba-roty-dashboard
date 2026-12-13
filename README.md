@@ -122,14 +122,27 @@ rise or fall. A player is not expected to approach 100 as the season progresses.
 
 ## Fair value to win ROTY
 
-The dashboard's **Fair value** section turns each player's ROTY Score into a win
-chance and fair (no-margin) odds directly from the snapshot, with no curated inputs.
-`src/lib/fair-value.ts` (1) shrinks each score toward the class average by
-`games / (games + 15)` so small samples are not over-trusted, then (2) applies a
-softmax with a temperature of 3 score points, so probabilities across the field
-sum to 100%. Fair odds are `1 / probability` (decimal) and the matching American
-price. `priorGames` and `temperature` are judgement-based constants, **not fitted
-to historical races**; treat the output as a model view, not a market price.
+The dashboard's **Fair value** section turns each player into a projected win
+chance and fair (no-margin) odds from the snapshot, with no curated inputs.
+`src/lib/fair-value.ts`:
+
+1. **Remaining games.** The collector also reads `/nba/v1/games` into
+   `snapshot.context` (team scoring, a tough/soft defensive tier, and each team's
+   remaining opponents). A rookie's remaining games are his team's remaining games
+   times an availability rate blended from games played so far.
+2. **Matchups.** Remaining scoring is his points per game against tough and soft
+   defenses, weighted by the remaining opponents. Observed results against each
+   tier (`rookie.splits`) are blended with a schedule-adjusted prior (season average
+   scaled by the tier's league defense), so small samples lean on the prior.
+3. **Projection.** Projected final stats feed the ROTY Score; the score is then
+   shrunk toward the class average by `games / (games + 15)`.
+4. **Win chance.** A softmax whose temperature narrows as fewer games remain
+   (`1.5 + 5 × remaining share`). Fair odds are `1 / probability`.
+
+If the games feed is unavailable the collector skips it (with a warning) and the
+model falls back to current-form scoring with a fixed temperature of 3. Tuning
+constants are judgement-based, **not fitted to historical races**, and only points
+are matchup-adjusted; treat the output as a model view, not a market price.
 
 ## Player photos
 

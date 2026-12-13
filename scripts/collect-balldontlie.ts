@@ -9,14 +9,16 @@ import {
 } from "../src/lib/balldontlie.ts";
 import type { ApiRow } from "../src/lib/balldontlie.ts";
 import type { RookieSnapshot } from "../src/lib/models.ts";
+import { buildScheduleContext, computeSplits } from "../src/lib/schedule.ts";
+import type { ScheduleContext } from "../src/lib/models.ts";
 import { validateSeason } from "../src/lib/nba-stats.ts";
 import { validateSnapshot } from "../src/lib/snapshot.ts";
 import { SNAPSHOT_PATH } from "../src/lib/snapshot-provider.ts";
 
-export type Request = (endpoint: "stats" | "teams", params: URLSearchParams) => Promise<unknown>;
+export type Request = (endpoint: "stats" | "teams" | "games", params: URLSearchParams) => Promise<unknown>;
 
 export interface CollectionMetrics {
-  requests: { teams: number; season: number; history: number };
+  requests: { teams: number; season: number; history: number; games: number };
   retries: number;
   eligibilityHits: number;
   cache: "disabled" | "miss" | "hit" | "full-refresh";
@@ -25,7 +27,7 @@ export interface CollectionMetrics {
 
 export function createCollectionMetrics(): CollectionMetrics {
   return {
-    requests: { teams: 0, season: 0, history: 0 }, retries: 0, eligibilityHits: 0,
+    requests: { teams: 0, season: 0, history: 0, games: 0 }, retries: 0, eligibilityHits: 0,
     cache: "disabled", timingsMs: { teams: 0, season: 0, history: 0, total: 0 },
   };
 }
@@ -100,7 +102,7 @@ export function createBallDontLieClient(
       await admit();
       if (attempt > 0 && options.metrics) options.metrics.retries++;
       if (options.metrics) {
-        options.metrics.requests[endpoint === "teams" ? "teams"
+        options.metrics.requests[endpoint === "teams" || endpoint === "games" ? endpoint
           : params.has("player_ids[]") ? "history" : "season"]++;
       }
       let response: Response;
@@ -146,25 +148,25 @@ export function createBallDontLieClient(
   };
 }
 
-export async function* statPages(request: Request, params: URLSearchParams) {
+export async function* statPages(request: Request, params: URLSearchParams, endpoint: "stats" | "games" = "stats") {
   const query = new URLSearchParams(params);
   const seen = new Set<number>();
   for (let page = 0; page < 10_000; page++) {
-    const payload = apiObject(await request("stats", query));
-    if (!Array.isArray(payload.data)) throw new Error("stats: missing data array.");
+    const payload = apiObject(await request(endpoint, query));
+    if (!Array.isArray(payload.data)) throw new Error(`${endpoint}: missing data array.`);
     const meta = apiObject(payload.meta);
     const next = meta.next_cursor;
     if (next !== undefined && next !== null &&
         (typeof next !== "number" || !Number.isSafeInteger(next) || next < 0 || seen.has(next))) {
-      throw new Error("stats: invalid or repeated pagination cursor.");
+      throw new Error(`${endpoint}: invalid or repeated pagination cursor.`);
     }
     yield payload.data.map(apiObject);
     if (next === undefined || next === null) return;
-    if (!payload.data.length) throw new Error("stats: empty page with a next cursor.");
+    if (!payload.data.length) throw new Error(`${endpoint}: empty page with a next cursor.`);
     seen.add(next as number);
     query.set("cursor", String(next));
   }
-  throw new Error("stats: pagination limit exceeded.");
+  throw new Error(`${endpoint}: pagination limit exceeded.`);
 }
 
 interface SeasonCache {
@@ -234,7 +236,7 @@ async function collect(
     { ...options, metrics });
   // The real client counts attempts; injected clients count request starts here.
   const counted: Request = suppliedRequest ? async (endpoint, params) => {
-    metrics.requests[endpoint === "teams" ? "teams" : params.has("player_ids[]") ? "history" : "season"]++;
+    metrics.requests[endpoint === "teams" || endpoint === "games" ? endpoint : params.has("player_ids[]") ? "history" : "season"]++;
     return request(endpoint, params);
   } : request;
   const skippedPositions = new Set<number>();
@@ -346,15 +348,29 @@ async function collect(
   metrics.timingsMs.history = now() - phase;
   metrics.timingsMs.total = now() - started;
   if (historyFailed) throw firstHistoryError;
+  // The schedule only improves projections, so a failure here must not block the snapshot.
+  let context: ScheduleContext | undefined;
+  try {
+    const games: ApiRow[] = [];
+    const gameParams = new URLSearchParams({ "seasons[]": String(year), postseason: "false", per_page: "100" });
+    for await (const page of statPages(counted, gameParams, "games")) games.push(...page);
+    context = buildScheduleContext(games, teams, new Date(now()).toISOString().slice(0, 10));
+  } catch (error) {
+    console.warn(`Schedule context skipped: ${error instanceof Error ? error.message : "unknown error"}`);
+  }
   const rookies = [...players].sort(([left], [right]) => left - right).filter(([id]) => eligibility[id])
-    .map(([, rows]) => normalizeBallDontLieRookie(rows, teams));
+    .map(([, rows]) => {
+      const rookie = normalizeBallDontLieRookie(rows, teams);
+      if (!context) return rookie;
+      try { return { ...rookie, splits: computeSplits(rows, teams, context) }; } catch { return rookie; }
+    });
   if (!rookies.length) throw new Error(`No first-season players found for ${season}; no snapshot replaced.`);
   const collectedAt = new Date(now()).toISOString();
   const snapshot = validateSnapshot({
-    season, updatedAt: collectedAt, source: "snapshot", scheduledGames: 82, rookies,
+    season, updatedAt: collectedAt, source: "snapshot", scheduledGames: 82, rookies, ...(context ? { context } : {}),
     sourceMetadata: {
       provider: "BALLDONTLIE", seasonType: "Regular Season",
-      endpoints: ["/nba/v1/teams", "/nba/v1/stats"],
+      endpoints: ["/nba/v1/teams", "/nba/v1/stats", ...(context ? ["/nba/v1/games"] : [])],
       warnings: [
         "BALLDONTLIE snapshot, not a live feed. Confirm your plan permits public redistribution.",
         "Rookies are players with no prior regular-season appearances in BALLDONTLIE history, not an official NBA eligibility list. Historical gaps can misclassify players.",
