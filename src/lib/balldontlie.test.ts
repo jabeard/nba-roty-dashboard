@@ -84,7 +84,10 @@ test("minutes distinguish DNPs, whole minutes, and sub-minute appearances", () =
   for (const min of [null, "", "0", "00:00"]) assert.equal(hasAppearance({ min }), false);
   assert.equal(hasAppearance({ min: "0:00", reb: 1 }), true);
   assert.equal(hasAppearance({ min: null, pts: 10 }), true);
-  for (const min of [undefined, "DNP", "1:99", 12]) assert.throws(() => hasAppearance({ min }));
+  for (const min of [undefined, "DNP", "1:99", 12]) {
+    assert.equal(hasAppearance({ min }), false);
+    assert.equal(hasAppearance({ min, pts: 2 }), true);
+  }
 });
 
 test("pagination traverses every page and rejects malformed or looping responses", async () => {
