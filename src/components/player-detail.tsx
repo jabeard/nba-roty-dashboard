@@ -18,7 +18,7 @@ export function PlayerDetail({ rookie }: { rookie: RankedRookie | undefined }) {
     <article className="panel player-detail" aria-labelledby="player-name">
       <div className="section-kicker"><span>PLAYER SPOTLIGHT</span><span className="mini-tag">RANK #{rookie.rank}</span></div>
       <div className="player-bio">
-        <PlayerAvatar name={rookie.name} color={rookie.color} large />
+        <PlayerAvatar name={rookie.name} color={rookie.color} photoUrl={rookie.photoUrl} large />
         <div><h3 id="player-name" aria-live="polite">{rookie.name}</h3><p>{rookie.team}</p><span>{rookie.position} <span aria-hidden="true">·</span> {rookie.number === null ? "—" : `#${rookie.number}`}</span></div>
       </div>
       <div className="bio-meta"><span>AGE <b>{rookie.age ?? "—"}</b></span><span>DRAFT PICK <b>{rookie.draftPick === null ? "—" : `#${rookie.draftPick}`}</b></span><span>ROTY SCORE <b className="lime">{formatStat(rookie.score)}</b></span></div>

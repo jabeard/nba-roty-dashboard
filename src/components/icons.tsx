@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { CSSProperties } from "react";
 
 export function Basketball({ className = "" }: { className?: string }) {
@@ -14,8 +17,16 @@ export function Arrow({ className = "" }: { className?: string }) {
 }
 
 export function PlayerAvatar({
-  name, color, large = false,
-}: { name: string; color: string; large?: boolean }) {
+  name, color, photoUrl, large = false,
+}: { name: string; color: string; photoUrl?: string; large?: boolean }) {
+  const [failed, setFailed] = useState(false);
   const initials = name.split(" ").slice(0, 2).map((part) => part[0]).join("");
-  return <span className={`avatar ${large ? "avatar-large" : ""}`} style={{ "--team-color": color } as CSSProperties} aria-hidden="true">{initials}</span>;
+  return (
+    <span className={`avatar ${large ? "avatar-large" : ""}`} style={{ "--team-color": color } as CSSProperties} aria-hidden="true">
+      {photoUrl && !failed
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={photoUrl} alt="" loading="lazy" referrerPolicy="no-referrer" ref={(image) => { if (image?.complete && image.naturalWidth === 0) setFailed(true); }} onError={() => setFailed(true)} />
+        : initials}
+    </span>
+  );
 }

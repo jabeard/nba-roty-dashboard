@@ -28,6 +28,7 @@ export interface Rookie {
   age: number | null;
   draftPick: number | null;
   color: string;
+  photoUrl?: string;
   stats: SeasonStats;
   games: GameLog[];
 }

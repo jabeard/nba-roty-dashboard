@@ -120,9 +120,31 @@ grade, nor a 58% award probability. In provider snapshots, availability contribu
 over the whole season. The other 90 points depend on per-game production and can
 rise or fall. A player is not expected to approach 100 as the season progresses.
 
+## Fair value to win ROTY
+
+The dashboard's **Fair value** section turns each player's ROTY Score into a win
+chance and fair (no-margin) odds directly from the snapshot, with no curated inputs.
+`src/lib/fair-value.ts` (1) shrinks each score toward the class average by
+`games / (games + 15)` so small samples are not over-trusted, then (2) applies a
+softmax with a temperature of 3 score points, so probabilities across the field
+sum to 100%. Fair odds are `1 / probability` (decimal) and the matching American
+price. `priorGames` and `temperature` are judgement-based constants, **not fitted
+to historical races**; treat the output as a model view, not a market price.
+
+## Player photos
+
+After collection, the workflow runs `npm run collect:headshots`
+(`scripts/add-headshots.ts`). It matches rookies by normalized name (team breaks
+ties; ambiguous names are skipped) against ESPN's public NBA rosters and stores
+`photoUrl` on each rookie. This step is best-effort: if it fails, the snapshot is
+left unchanged and the UI shows initials. Photos are hotlinked from `a.espncdn.com`;
+confirm that usage suits your deployment.
+
 ## Eligibility coverage, forecasts, and sportsbook comparisons
 
-The **Forecasts & odds** section is separate from ROTY Score. It shows the selected
+The curated forecast tooling below (`src/lib/forecast*.ts`, `train:forecast`,
+`collect:odds`) is still available but is no longer rendered on the page. It is
+separate from ROTY Score. It shows the selected
 season, source, collection time, reviewed field, and an explicit AJ Dybantsa
 coverage explanation. Missing records do **not** establish ineligibility or prove
 a player has not debuted. The default demo is still the seeded 2024–25 dataset;
