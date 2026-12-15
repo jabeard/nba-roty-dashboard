@@ -51,7 +51,7 @@ would need rebuilds for refreshed server-loaded snapshots.
 - Select a player from a card or leaderboard to update their spotlight panel:
   bio, season averages, last-ten averages, points trend vs season average, and
   expandable game log.
-- Scoring methodology with weights and reference targets visible in the UI.
+- Scoring methodology (weights and reference targets) is documented below; it is no longer shown on the page.
 - Responsive desktop/tablet/mobile layouts, keyboard controls, screen-reader
   chart description and game table, reduced-motion support, and loading, empty,
   and error states.

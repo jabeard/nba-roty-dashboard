@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { formatPercent, formatStat, recentAverages } from "@/lib/format";
+import { formatAmerican } from "@/lib/fair-value";
+import type { FairValue } from "@/lib/fair-value";
 import type { RankedRookie } from "@/lib/scoring";
 import { PlayerAvatar } from "./icons";
 
@@ -10,18 +12,16 @@ const PointsChart = dynamic(() => import("./points-chart"), {
   loading: () => <div className="points-chart skeleton" role="status" aria-label="Loading points chart" />,
 });
 
-export function PlayerDetail({ rookie }: { rookie: RankedRookie | undefined }) {
-  if (!rookie) return <div className="panel empty-state">Select a rookie to explore their game.</div>;
+export function PlayerDetail({ rookie, fairValue }: { rookie: RankedRookie; fairValue?: FairValue }) {
   const recent = recentAverages(rookie.games);
   const change = recent ? recent.points - rookie.stats.points : 0;
   return (
-    <article className="panel player-detail" aria-labelledby="player-name">
-      <div className="section-kicker"><span>PLAYER SPOTLIGHT</span><span className="mini-tag">RANK #{rookie.rank}</span></div>
+    <article className="player-detail" aria-labelledby={`player-name-${rookie.id}`}>
       <div className="player-bio">
         <PlayerAvatar name={rookie.name} color={rookie.color} photoUrl={rookie.photoUrl} large />
-        <div><h3 id="player-name" aria-live="polite">{rookie.name}</h3><p>{rookie.team}</p><span>{rookie.position} <span aria-hidden="true">·</span> {rookie.number === null ? "—" : `#${rookie.number}`}</span></div>
+        <div><h3 id={`player-name-${rookie.id}`}>{rookie.name}</h3><p>{rookie.team}</p><span>{rookie.position} <span aria-hidden="true">·</span> {rookie.number === null ? "—" : `#${rookie.number}`}</span></div>
       </div>
-      <div className="bio-meta"><span>AGE <b>{rookie.age ?? "—"}</b></span><span>DRAFT PICK <b>{rookie.draftPick === null ? "—" : `#${rookie.draftPick}`}</b></span><span>ROTY SCORE <b className="lime">{formatStat(rookie.score)}</b></span></div>
+      <div className="bio-meta"><span>DRAFT PICK <b>{rookie.draftPick === null ? "—" : `#${rookie.draftPick}`}</b></span><span>ROTY SCORE <b className="lime">{formatStat(rookie.score)}</b></span>{fairValue && <span>FAIR ODDS <b>{formatAmerican(fairValue.american)}</b></span>}{fairValue?.projectedGames != null && <span>PROJ. GP <b>{Math.round(fairValue.projectedGames)}</b></span>}</div>
       <div className="detail-section-title"><h4>Season at a glance</h4><span>{rookie.stats.gamesPlayed} games</span></div>
       <dl className="season-stats">
         {([
