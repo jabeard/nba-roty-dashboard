@@ -11,6 +11,8 @@ import type { RankedRookie } from "./scoring.ts";
  *   rookie plays, blended with what he has actually played so far.
  * - tierPriorGames: games at which a player's own results against tough or soft
  *   defenses are trusted half-way versus the league-wide expectation.
+ * - injury: games expected to be missed when a player is out with no usable return
+ *   date, and for a day-to-day designation. Dated returns use the schedule instead.
  * - temperature: ROTY Score spread of the softmax; wide early in the season and
  *   narrower as fewer games remain.
  */
@@ -19,6 +21,8 @@ export const FAIR_VALUE_MODEL = {
   availabilityPrior: 0.9,
   availabilityPriorGames: 10,
   tierPriorGames: 8,
+  undatedOutGames: 15,
+  dayToDayGames: 1,
   baseTemperature: 1.5,
   remainingTemperature: 5,
   fallbackTemperature: 3,
@@ -35,7 +39,7 @@ export interface FairValue {
   remainingGames: number | null;
 }
 
-type Candidate = Pick<RankedRookie, "id" | "score" | "stats" | "teamCode" | "splits">;
+type Candidate = Pick<RankedRookie, "id" | "score" | "stats" | "teamCode" | "splits"> & Partial<Pick<RankedRookie, "injury">>;
 
 function tierFactors(context: ScheduleContext): Record<DefenseTier, number> {
   const mean = (tier: DefenseTier) => {
@@ -51,7 +55,18 @@ export function projectRookie(
   const team = context?.teams[rookie.teamCode];
   if (!context || !team) return { score: rookie.score, games: null, remaining: null, remainingShare: null };
   const { stats } = rookie;
-  const remaining = team.remaining.slice(0, Math.max(0, scheduledGames - team.gamesPlayed));
+  const scheduled = team.remaining.slice(0, Math.max(0, scheduledGames - team.gamesPlayed));
+  const { injury } = rookie;
+  let missed = 0;
+  if (injury?.status === "day-to-day") missed = model.dayToDayGames;
+  else if (injury?.status === "out") {
+    const dates = team.remainingDates?.slice(0, scheduled.length);
+    const back = injury.returnDate;
+    missed = back && dates ? dates.filter((date) => date < back).length : model.undatedOutGames;
+  }
+  missed = Math.min(missed, scheduled.length);
+  // Games lost to injury come off the front of the schedule; the rest are played at the normal rate.
+  const remaining = scheduled.slice(missed);
   const rate = Math.min(1, (stats.gamesPlayed + model.availabilityPrior * model.availabilityPriorGames) /
     (team.gamesPlayed + model.availabilityPriorGames));
   const remainingGames = remaining.length * rate;
@@ -71,7 +86,7 @@ export function projectRookie(
   };
   return {
     score: computeRotyScore(projected, scheduledGames), games, remaining: remainingGames,
-    remainingShare: remaining.length / scheduledGames,
+    remainingShare: scheduled.length / scheduledGames,
   };
 }
 

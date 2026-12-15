@@ -9,16 +9,17 @@ import {
 } from "../src/lib/balldontlie.ts";
 import type { ApiRow } from "../src/lib/balldontlie.ts";
 import type { RookieSnapshot } from "../src/lib/models.ts";
+import { parseInjuries } from "../src/lib/injuries.ts";
 import { buildScheduleContext, computeSplits } from "../src/lib/schedule.ts";
-import type { ScheduleContext } from "../src/lib/models.ts";
+import type { Injury, ScheduleContext } from "../src/lib/models.ts";
 import { validateSeason } from "../src/lib/nba-stats.ts";
 import { validateSnapshot } from "../src/lib/snapshot.ts";
 import { SNAPSHOT_PATH } from "../src/lib/snapshot-provider.ts";
 
-export type Request = (endpoint: "stats" | "teams" | "games", params: URLSearchParams) => Promise<unknown>;
+export type Request = (endpoint: "stats" | "teams" | "games" | "player_injuries", params: URLSearchParams) => Promise<unknown>;
 
 export interface CollectionMetrics {
-  requests: { teams: number; season: number; history: number; games: number };
+  requests: { teams: number; season: number; history: number; games: number; injuries: number };
   retries: number;
   eligibilityHits: number;
   cache: "disabled" | "miss" | "hit" | "full-refresh";
@@ -27,7 +28,7 @@ export interface CollectionMetrics {
 
 export function createCollectionMetrics(): CollectionMetrics {
   return {
-    requests: { teams: 0, season: 0, history: 0, games: 0 }, retries: 0, eligibilityHits: 0,
+    requests: { teams: 0, season: 0, history: 0, games: 0, injuries: 0 }, retries: 0, eligibilityHits: 0,
     cache: "disabled", timingsMs: { teams: 0, season: 0, history: 0, total: 0 },
   };
 }
@@ -102,7 +103,7 @@ export function createBallDontLieClient(
       await admit();
       if (attempt > 0 && options.metrics) options.metrics.retries++;
       if (options.metrics) {
-        options.metrics.requests[endpoint === "teams" || endpoint === "games" ? endpoint
+        options.metrics.requests[endpoint === "teams" || endpoint === "games" ? endpoint : endpoint === "player_injuries" ? "injuries"
           : params.has("player_ids[]") ? "history" : "season"]++;
       }
       let response: Response;
@@ -148,7 +149,7 @@ export function createBallDontLieClient(
   };
 }
 
-export async function* statPages(request: Request, params: URLSearchParams, endpoint: "stats" | "games" = "stats") {
+export async function* statPages(request: Request, params: URLSearchParams, endpoint: "stats" | "games" | "player_injuries" = "stats") {
   const query = new URLSearchParams(params);
   const seen = new Set<number>();
   for (let page = 0; page < 10_000; page++) {
@@ -236,7 +237,7 @@ async function collect(
     { ...options, metrics });
   // The real client counts attempts; injected clients count request starts here.
   const counted: Request = suppliedRequest ? async (endpoint, params) => {
-    metrics.requests[endpoint === "teams" || endpoint === "games" ? endpoint : params.has("player_ids[]") ? "history" : "season"]++;
+    metrics.requests[endpoint === "teams" || endpoint === "games" ? endpoint : endpoint === "player_injuries" ? "injuries" : params.has("player_ids[]") ? "history" : "season"]++;
     return request(endpoint, params);
   } : request;
   const skippedPositions = new Set<number>();
@@ -358,9 +359,20 @@ async function collect(
   } catch (error) {
     console.warn(`Schedule context skipped: ${error instanceof Error ? error.message : "unknown error"}`);
   }
+  // Injury status only refines availability, so a failure here must not block the snapshot.
+  let injuries = new Map<string, Injury>();
+  try {
+    const rows: ApiRow[] = [];
+    for await (const page of statPages(counted, new URLSearchParams({ per_page: "100" }), "player_injuries")) rows.push(...page);
+    injuries = parseInjuries(rows, season);
+  } catch (error) {
+    console.warn(`Injury status skipped: ${error instanceof Error ? error.message : "unknown error"}`);
+  }
   const rookies = [...players].sort(([left], [right]) => left - right).filter(([id]) => eligibility[id])
     .map(([, rows]) => {
-      const rookie = normalizeBallDontLieRookie(rows, teams);
+      const base = normalizeBallDontLieRookie(rows, teams);
+      const injury = injuries.get(base.id);
+      const rookie = injury ? { ...base, injury } : base;
       if (!context) return rookie;
       try { return { ...rookie, splits: computeSplits(rows, teams, context) }; } catch { return rookie; }
     });
@@ -370,7 +382,7 @@ async function collect(
     season, updatedAt: collectedAt, source: "snapshot", scheduledGames: 82, rookies, ...(context ? { context } : {}),
     sourceMetadata: {
       provider: "BALLDONTLIE", seasonType: "Regular Season",
-      endpoints: ["/nba/v1/teams", "/nba/v1/stats", ...(context ? ["/nba/v1/games"] : [])],
+      endpoints: ["/nba/v1/teams", "/nba/v1/stats", ...(context ? ["/nba/v1/games"] : []), ...(injuries.size ? ["/nba/v1/player_injuries"] : [])],
       warnings: [
         "BALLDONTLIE snapshot, not a live feed. Confirm your plan permits public redistribution.",
         "Rookies are players with no prior regular-season appearances in BALLDONTLIE history, not an official NBA eligibility list. Historical gaps can misclassify players.",

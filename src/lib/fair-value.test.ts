@@ -46,3 +46,20 @@ test("projection credits remaining games and opponent strength", () => {
   assert.ok(race.get("many")!.projectedGames! > race.get("few")!.projectedGames!);
   assert.ok(race.get("many")!.probability > race.get("few")!.probability);
 });
+
+test("injuries remove games from the front of the remaining schedule", () => {
+  const dates = ["2026-12-20", "2026-12-22", "2026-12-24", "2026-12-26"];
+  const context: ScheduleContext = {
+    leaguePointsAgainst: 110,
+    teams: { AAA: { gamesPlayed: 40, pointsFor: 110, pointsAgainst: 110, defense: "soft", remaining: ["AAA", "AAA", "AAA", "AAA"], remainingDates: dates } },
+  };
+  const base = { id: "p", teamCode: "AAA", score: 50, stats: { gamesPlayed: 40, points: 20, minutes: 30 } as never };
+  const games = (injury?: { status: "out" | "day-to-day"; returnDate?: string }) =>
+    fairValueRace([{ ...base, injury }] as never, context, 82).get("p")!.remainingGames!;
+  const healthy = games();
+  assert.ok(games({ status: "out", returnDate: "2026-12-24" }) < healthy);
+  assert.ok(Math.abs(games({ status: "out", returnDate: "2026-12-24" }) - healthy / 2) < 1e-9);
+  assert.equal(games({ status: "out" }), 0);
+  assert.ok(games({ status: "day-to-day" }) < healthy);
+  assert.equal(games({ status: "out", returnDate: "2027-01-30" }), 0);
+});
