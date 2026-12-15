@@ -64,8 +64,11 @@ export function buildScheduleContext(
       pointsFor: value.pointsFor / value.gamesPlayed,
       pointsAgainst,
       defense: pointsAgainst <= median ? "tough" : "soft",
-      remaining: value.upcoming.sort(([a], [b]) => a.localeCompare(b))
-        .map(([, opponent]) => opponent).slice(0, Math.max(0, scheduledGames - value.gamesPlayed)),
+      ...(() => {
+        const upcoming = value.upcoming.sort(([a], [b]) => a.localeCompare(b))
+          .slice(0, Math.max(0, scheduledGames - value.gamesPlayed));
+        return { remaining: upcoming.map(([, opponent]) => opponent), remainingDates: upcoming.map(([date]) => date.slice(0, 10)) };
+      })(),
     };
   }
   return { leaguePointsAgainst: league, teams: result };

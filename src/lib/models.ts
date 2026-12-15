@@ -28,11 +28,18 @@ export interface TeamContext {
   pointsAgainst: number;
   defense: DefenseTier;
   remaining: string[];
+  remainingDates?: string[];
 }
 
 export interface ScheduleContext {
   leaguePointsAgainst: number;
   teams: Record<string, TeamContext>;
+}
+
+export interface Injury {
+  status: "out" | "day-to-day";
+  returnDate?: string;
+  detail?: string;
 }
 
 export interface Rookie {
@@ -47,6 +54,7 @@ export interface Rookie {
   color: string;
   photoUrl?: string;
   splits?: Record<DefenseTier, TierSplit>;
+  injury?: Injury;
   stats: SeasonStats;
   games: GameLog[];
 }

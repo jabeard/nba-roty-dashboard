@@ -26,7 +26,7 @@ export function FairValueTable({ rookies, context, scheduledGames, onSelect }: {
           <thead><tr><th className="fair-rank" scope="col">#</th><th scope="col">PLAYER</th><th scope="col">WIN CHANCE</th><th className="fair-num" scope="col">FAIR ODDS</th><th className="fair-num" scope="col">DECIMAL</th><th className="fair-num" scope="col">ROTY SCORE</th>{context && <><th className="fair-num" scope="col">PROJ. GP</th><th className="fair-num" scope="col">PROJ. SCORE</th></>}</tr></thead>
           <tbody>{visible.map(({ rookie, value }, index) => <tr key={rookie.id}>
             <td className="fair-rank">{index + 1}</td>
-            <th scope="row"><button className="fair-player" onClick={() => onSelect(rookie.id)} aria-controls="player-detail"><PlayerAvatar name={rookie.name} color={rookie.color} photoUrl={rookie.photoUrl} /><span><strong>{rookie.name}</strong><small>{rookie.teamCode} · {rookie.position}</small></span></button></th>
+            <th scope="row"><button className="fair-player" onClick={() => onSelect(rookie.id)} aria-controls="player-detail"><PlayerAvatar name={rookie.name} color={rookie.color} photoUrl={rookie.photoUrl} /><span><strong>{rookie.name}</strong><small>{rookie.teamCode} · {rookie.position}{rookie.injury ? ` · ${rookie.injury.status === "out" ? "OUT" : "DAY-TO-DAY"}` : ""}</small></span></button></th>
             <td><div className="fair-bar"><strong>{percent(value.probability)}</strong><div className="fair-bar-track"><span style={{ width: `${Math.round((value.probability / top) * 1000) / 10}%` }} /></div></div></td>
             <td className="fair-num">{formatAmerican(value.american)}</td>
             <td className="fair-num">{value.decimal?.toFixed(2) ?? "—"}</td>

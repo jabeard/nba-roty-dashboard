@@ -497,7 +497,7 @@ test("history failure stops queued players, awaits in-flight work, preserves fir
   await rejected;
   assert.equal(settled, true);
   assert.deepEqual(started, [1, 2, 3]);
-  assert.deepEqual(metrics.requests, { teams: 1, season: 1, history: 3, games: 0 });
+  assert.deepEqual(metrics.requests, { teams: 1, season: 1, history: 3, games: 0, injuries: 0 });
   assert.deepEqual(metrics.timingsMs, { teams: 10, season: 20, history: 50, total: 80 });
 });
 
@@ -626,7 +626,7 @@ test("CLI prints safe metrics even when collection fails before publication", ()
   const line = result.stdout.split("\n").find((line) => line.startsWith("Collection metrics: "));
   assert.ok(line, result.stdout);
   const metrics = JSON.parse(line.slice("Collection metrics: ".length));
-  assert.deepEqual(metrics.requests, { teams: 1, season: 0, history: 0, games: 0 });
+  assert.deepEqual(metrics.requests, { teams: 1, season: 0, history: 0, games: 0, injuries: 0 });
   assert.equal(metrics.retries, 0);
   assert.ok(metrics.timingsMs.teams >= 100);
   assert.ok(metrics.timingsMs.total >= metrics.timingsMs.teams);

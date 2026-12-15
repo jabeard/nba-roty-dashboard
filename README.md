@@ -129,7 +129,11 @@ chance and fair (no-margin) odds from the snapshot, with no curated inputs.
 1. **Remaining games.** The collector also reads `/nba/v1/games` into
    `snapshot.context` (team scoring, a tough/soft defensive tier, and each team's
    remaining opponents). A rookie's remaining games are his team's remaining games
-   times an availability rate blended from games played so far.
+   times an availability rate blended from games played so far. Current injuries
+   (`/nba/v1/player_injuries`) remove games from the front of that schedule: an
+   "out" player misses every game before his listed return date (15 games if no
+   usable date is given) and a day-to-day player misses one. Return dates are
+   free text in the feed, so unparsable ones fall back to the 15-game estimate.
 2. **Matchups.** Remaining scoring is his points per game against tough and soft
    defenses, weighted by the remaining opponents. Observed results against each
    tier (`rookie.splits`) are blended with a schedule-adjusted prior (season average
@@ -139,7 +143,8 @@ chance and fair (no-margin) odds from the snapshot, with no curated inputs.
 4. **Win chance.** A softmax whose temperature narrows as fewer games remain
    (`1.5 + 5 × remaining share`). Fair odds are `1 / probability`.
 
-If the games feed is unavailable the collector skips it (with a warning) and the
+If the injury feed is unavailable the collector skips it and availability falls
+back to the games-played rate. If the games feed is unavailable the collector skips it (with a warning) and the
 model falls back to current-form scoring with a fixed temperature of 3. Tuning
 constants are judgement-based, **not fitted to historical races**, and only points
 are matchup-adjusted; treat the output as a model view, not a market price.

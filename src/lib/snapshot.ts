@@ -48,6 +48,10 @@ export function validateSnapshot(value: unknown): RookieSnapshot {
       requireValue(Array.isArray(team.remaining) && team.remaining.length <= 82 &&
         team.remaining.every((opponent) => typeof opponent === "string" && opponent in teams),
       `context.teams.${code}.remaining`);
+      requireValue(team.remainingDates === undefined || (Array.isArray(team.remainingDates) &&
+        team.remainingDates.length === (team.remaining as unknown[]).length &&
+        team.remainingDates.every((date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date))),
+      `context.teams.${code}.remainingDates`);
     }
   }
   const ids = new Set<string>();
@@ -66,6 +70,12 @@ export function validateSnapshot(value: unknown): RookieSnapshot {
       (number(rookie.age) && rookie.age > 0), "rookie.age");
     for (const field of ["number", "draftPick"]) {
       requireValue(rookie[field] === null || integer(rookie[field]), `rookie.${field}`);
+    }
+    if (rookie.injury !== undefined) {
+      const injury = record(rookie.injury);
+      requireValue(injury.status === "out" || injury.status === "day-to-day", "rookie.injury.status");
+      requireValue(injury.returnDate === undefined || (typeof injury.returnDate === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(injury.returnDate)), "rookie.injury.returnDate");
     }
     if (rookie.splits !== undefined) {
       const splits = record(rookie.splits);
